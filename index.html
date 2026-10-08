@@ -1,0 +1,625 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Azure利用開始 調査報告書</title>
+<style>
+:root{
+  --bg:#ffffff; --fg:#1c2430; --muted:#5b6675; --line:#d9dee5; --soft:#f4f6f9;
+  --accent:#0f5ea8; --accent-soft:#e7f0fa; --warn:#9a5b00; --warn-soft:#fff4e0;
+  --ok:#1d6b3a; --ok-soft:#e6f4ea; --ng:#a42a2a; --ng-soft:#fbeaea;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#14181e; --fg:#e3e7ec; --muted:#9aa5b2; --line:#2e3640; --soft:#1c222a;
+    --accent:#6fb0f0; --accent-soft:#1a2b3d; --warn:#f0b45a; --warn-soft:#33270f;
+    --ok:#7ccf98; --ok-soft:#173022; --ng:#f08a8a; --ng-soft:#3a1c1c;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#14181e; --fg:#e3e7ec; --muted:#9aa5b2; --line:#2e3640; --soft:#1c222a;
+  --accent:#6fb0f0; --accent-soft:#1a2b3d; --warn:#f0b45a; --warn-soft:#33270f;
+  --ok:#7ccf98; --ok-soft:#173022; --ng:#f08a8a; --ng-soft:#3a1c1c;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:"Yu Gothic UI","Meiryo","Hiragino Sans",sans-serif;font-size:15px;line-height:1.75}
+.wrap{max-width:1080px;margin:0 auto;padding:24px 16px 80px}
+header.cover{border-bottom:3px solid var(--accent);padding-bottom:16px;margin-bottom:24px}
+header.cover h1{font-size:28px;margin:0 0 6px}
+header.cover .meta{color:var(--muted);font-size:13px}
+h2{font-size:22px;margin:48px 0 12px;padding:6px 0 6px 12px;border-left:6px solid var(--accent);background:var(--soft)}
+h3{font-size:18px;margin:28px 0 8px;color:var(--accent)}
+h4{font-size:16px;margin:20px 0 6px}
+p{margin:8px 0}
+a{color:var(--accent)}
+table{border-collapse:collapse;width:100%;margin:10px 0 16px;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:6px 8px;vertical-align:top;text-align:left}
+th{background:var(--soft);white-space:nowrap}
+.tbl{overflow-x:auto}
+.note{background:var(--accent-soft);border-left:4px solid var(--accent);padding:10px 14px;margin:12px 0;border-radius:4px}
+.warn{background:var(--warn-soft);border-left:4px solid var(--warn);padding:10px 14px;margin:12px 0;border-radius:4px}
+.tag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:10px;font-weight:bold;white-space:nowrap}
+.in{background:var(--ok-soft);color:var(--ok)}
+.out{background:var(--ng-soft);color:var(--ng)}
+.mix{background:var(--warn-soft);color:var(--warn)}
+nav.toc{background:var(--soft);border:1px solid var(--line);padding:12px 18px;border-radius:6px}
+nav.toc ol{margin:4px 0;padding-left:22px}
+.src{font-size:12px;color:var(--muted)}
+code{background:var(--soft);padding:1px 5px;border-radius:3px;font-size:13px}
+pre{background:var(--soft);border:1px solid var(--line);padding:10px 12px;overflow-x:auto;font-size:12.5px;line-height:1.5}
+ul,ol{padding-left:22px}
+.flow{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.flow div{flex:1 1 150px;border:1px solid var(--line);border-top:4px solid var(--accent);padding:8px 10px;background:var(--soft);font-size:13px;border-radius:4px}
+.flow b{display:block;font-size:14px}
+@media print{h2{break-before:page}.wrap{max-width:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="cover">
+<h1>オンプレミス(ハウジング)完結企業における Azure 利用開始 調査報告書</h1>
+<div class="meta">調査基準日：2026年10月1日 ／ 対象：Microsoft 365 契約済み・全システムをデータセンターのハウジングで運用している大規模企業 ／ 規模：未定(パターン別に記載)</div>
+<div class="meta">根拠：Microsoft Learn・microsoft.com・azure.microsoft.com 等の公式ページを当日取得して確認(各節末と巻末に出典)。料金は Azure Retail Prices API の当日値(1 USD ≒ 157.6 円で換算)。</div>
+</header>
+
+<nav class="toc">
+<b>目次</b>
+<ol>
+<li><a href="#s1">要約</a></li>
+<li><a href="#s2">想定パターン</a></li>
+<li><a href="#s3">開始までの全体手順(ロードマップ)</a></li>
+<li><a href="#s4">観点①：Azure と社内ネットワークの接続(NW機器・IP体系)</a></li>
+<li><a href="#s5">観点②：Azure の契約</a></li>
+<li><a href="#s6">その他に想定される事項</a></li>
+<li><a href="#s7">自社内で完結できる作業／外部依頼が必要な作業と依頼先候補</a></li>
+<li><a href="#s8">未確認事項と確認先</a></li>
+<li><a href="#s9">出典一覧</a></li>
+</ol>
+</nav>
+
+<!-- ============================================================ -->
+<h2 id="s1">1. 要約</h2>
+<ul>
+<li><b>接続方式は大きく2系統</b>。インターネット経由の <b>Site-to-Site VPN</b>(数日〜数週間で開通・月数万円〜)と、閉域の <b>ExpressRoute</b>(回線手配に数週間〜数か月・月数十万円〜)。規模未定の段階では「VPN で始め、ExpressRoute へ拡張できる設計にしておく」形と、「最初から ExpressRoute で本番基盤を作る」形の両方が成り立つ。</li>
+<li><b>ハウジング先のデータセンターがどこかで ExpressRoute の難易度が大きく変わる</b>。東京の Equinix TY4・AT TOKYO・NEC、大阪の Equinix OS1 は ExpressRoute のピアリングロケーションそのもので、構内配線(クロスコネクト)や DC 事業者の接続サービスで短距離接続ができる。それ以外の DC からは通信事業者の閉域網サービスを経由する。</li>
+<li><b>IP 体系は最初に決めた範囲を後から変えにくい</b>。オンプレミスと重ならない連続ブロックを Azure 用に確保し、ゲートウェイ用サブネット(GatewaySubnet)は VPN と ExpressRoute の共存に必要な <b>/27 以上</b>で切っておく。</li>
+<li><b>契約は4経路</b>(Web 直販の従量課金／Microsoft 顧客契約(MCA)／Enterprise Agreement(EA)／CSP パートナー経由)。Microsoft 365 と同じ Entra ID テナントに Azure サブスクリプションを作れるが、<b>請求の契約は Microsoft 365 とは別に結ぶ</b>。</li>
+<li><b>見落としやすい事項</b>：Azure 管理操作への多要素認証(MFA)は 2026年10月時点で必須(ポータル・CLI・PowerShell・API、緊急用アカウントも対象)。新規 VNet は既定でインターネットに出られない設定へ移行中(出口を明示的に用意しないと Windows のライセンス認証等が失敗)。</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="s2">2. 想定パターン</h2>
+<p>規模が未定のため、接続と契約の組み合わせで3パターンを想定した。どれを選んでも、IP 体系・テナント・管理グループの設計は共通で先に行う。</p>
+<div class="tbl"><table>
+<tr><th></th><th>パターンA：検証から始める</th><th>パターンB：本番基盤として始める</th><th>パターンC：段階拡張(A→B)</th></tr>
+<tr><th>想定</th><td>数台〜十数台の VM、検証環境、バックアップ先、PoC</td><td>基幹系の一部移行、DR サイト、全社共通基盤</td><td>当面は A、利用拡大が決まった時点で B へ</td></tr>
+<tr><th>接続</th><td>Site-to-Site VPN(インターネット経由 IPsec)<br>VpnGw1AZ〜2AZ、Active-Active 推奨</td><td>ExpressRoute 2回線(東京＋大阪 等の2ロケーション)<br>＋必要に応じ VPN をバックアップ</td><td>最初は VPN。GatewaySubnet を /27 以上で作り、後から ExpressRoute ゲートウェイを同居させる</td></tr>
+<tr><th>開通までの目安</th><td>数日〜数週間(社内の FW 変更承認次第)</td><td>回線手配で数週間〜数か月(事業者見積・工事次第。公式の標準期間は未掲載)</td><td>A と同じ。B への拡張時に回線手配期間が加わる</td></tr>
+<tr><th>月額の目安(接続部分)</th><td>VpnGw1AZ 約24,000円＋パブリックIP代＋送信データ料</td><td>回線(Standard 1Gbps 従量 約$436×2)＋ERゲートウェイ(ErGw1AZ 約$264)＋事業者の回線・接続料</td><td>A の金額から開始</td></tr>
+<tr><th>契約</th><td>CSP(パートナー経由)または Web 直販の従量課金</td><td>EA / MCA(Microsoft 営業経由)／CSP。利用額のコミット(MACC)や予約割引を検討</td><td>CSP や従量課金で始め、規模確定時に見直し</td></tr>
+<tr><th>主な外部依頼</th><td>ほぼ不要(VPN 機器の設定例はメーカー提供)</td><td>通信事業者・DC 事業者(回線)、必要に応じ Azure 構築パートナー</td><td>B へ移る段階で回線事業者</td></tr>
+</table></div>
+<div class="note">パターンCを取る場合でも、<b>Azure 側の IP 範囲・GatewaySubnet のサイズ・BGP の AS 番号</b>は B を前提に決めておくと、拡張時に作り直しが発生しない。GatewaySubnet が /28 以下の場合、共存構成にはゲートウェイの作り直しが必要とされている(出典 N-14)。</div>
+
+<!-- ============================================================ -->
+<h2 id="s3">3. 開始までの全体手順(ロードマップ)</h2>
+<div class="flow">
+<div><b>STEP 0 現状把握</b>M365 の契約形態・Entra ID 構成・社内 IP 台帳・DC の所在・回線契約を棚卸し</div>
+<div><b>STEP 1 方針決定</b>パターン選択、社内規程(クラウド利用基準)の確認、予算枠</div>
+<div><b>STEP 2 契約</b>購入経路の決定・契約締結・請求設定</div>
+<div><b>STEP 3 基盤設計</b>IP 体系、管理グループ、権限、命名、ポリシー、ログ</div>
+<div><b>STEP 4 接続構築</b>VPN または ExpressRoute の開通、DNS 連携</div>
+<div><b>STEP 5 セキュリティ・運用</b>MFA・PIM、Defender for Cloud、監視、バックアップ、予算アラート</div>
+<div><b>STEP 6 最初のワークロード</b>検証→本番、運用手順書化</div>
+</div>
+<div class="tbl"><table>
+<tr><th>STEP</th><th>作業</th><th>主担当</th><th>自社完結</th><th>参照</th></tr>
+<tr><td>0</td><td>M365 の契約経路(EA / CSP / MCA)と担当営業・パートナーの確認</td><td>情報システム部門・購買</td><td><span class="tag in">可</span></td><td><a href="#s5">5章</a></td></tr>
+<tr><td>0</td><td>社内 IP アドレス台帳の整備(DC・拠点・VPN・閉域網・委託先接続で使用中の範囲)</td><td>NW 担当</td><td><span class="tag in">可</span></td><td><a href="#s4-ip">4.5</a></td></tr>
+<tr><td>0</td><td>ハウジング先 DC の名称・施設、既存 WAN の通信事業者と契約内容の確認</td><td>NW 担当</td><td><span class="tag in">可</span></td><td><a href="#s4-er">4.3</a></td></tr>
+<tr><td>1</td><td>クラウド利用に関する社内規程・情報セキュリティ規程・外部委託審査の要否確認</td><td>情報システム部門・リスク管理/法務</td><td><span class="tag in">可</span></td><td><a href="#s6-rule">6.8</a></td></tr>
+<tr><td>2</td><td>購入経路の決定と契約締結、請求書払いの申請</td><td>購買・経理</td><td><span class="tag mix">相手方あり</span></td><td><a href="#s5">5章</a></td></tr>
+<tr><td>3</td><td>ランディングゾーン設計(管理グループ・ポリシー・権限・ログ)</td><td>情報システム部門</td><td><span class="tag mix">規模次第</span></td><td><a href="#s6-lz">6.2</a></td></tr>
+<tr><td>4</td><td>VPN 構築</td><td>NW 担当</td><td><span class="tag in">可</span></td><td><a href="#s4-vpn">4.2</a></td></tr>
+<tr><td>4</td><td>ExpressRoute 回線手配・構築</td><td>NW 担当＋事業者</td><td><span class="tag out">外部必須</span></td><td><a href="#s4-er">4.3</a></td></tr>
+<tr><td>5</td><td>管理者 MFA・緊急アクセス用アカウント・PIM・条件付きアクセス</td><td>ID 管理担当</td><td><span class="tag in">可</span></td><td><a href="#s6-id">6.1</a></td></tr>
+<tr><td>5〜6</td><td>監視・バックアップ・予算アラート設定、運用手順書化</td><td>運用担当</td><td><span class="tag in">可</span></td><td><a href="#s6-ops">6.4</a></td></tr>
+</table></div>
+
+<!-- ============================================================ -->
+<h2 id="s4">4. 観点①：Azure と社内ネットワークの接続(NW機器・IP体系)</h2>
+
+<h3>4.1 接続方式の比較</h3>
+<div class="tbl"><table>
+<tr><th>方式</th><th>経路</th><th>帯域</th><th>主な前提</th><th>向く場面</th></tr>
+<tr><td><b>Site-to-Site VPN</b></td><td>インターネット経由の IPsec(IKEv2)</td><td>ゲートウェイ総量 650 Mbps(VpnGw1AZ)〜10 Gbps(VpnGw5AZ)。1トンネルは 650 Mbps〜2.3 Gbps</td><td>DC 側に固定グローバル IP と IPsec 対応機器</td><td>パターンA、ExpressRoute の予備経路</td></tr>
+<tr><td><b>ExpressRoute(接続事業者経由)</b></td><td>通信事業者の閉域網／IP-VPN から Microsoft 拠点へ</td><td>50 Mbps〜10 Gbps</td><td>事業者との回線契約。BGP(事業者が L3 を提供する場合は事業者側で設定)</td><td>パターンB で DC がピアリングロケーション外にある場合</td></tr>
+<tr><td><b>ExpressRoute(DC 内のクラウドエクスチェンジ)</b></td><td>同じ DC 内の接続基盤から仮想クロスコネクト</td><td>同上</td><td>ハウジング先が Equinix・AT TOKYO 等の場合</td><td>パターンB で DC がピアリングロケーションにある場合</td></tr>
+<tr><td><b>ExpressRoute Direct</b></td><td>Microsoft のルーターと物理ポートを直結</td><td>10 / 100 / 400 Gbps のポート2本1組</td><td>LOA 取得・構内光配線(シングルモード LR)、Dot1Q/QinQ 対応機器、事前の機能登録</td><td>大容量・多回線を自社で束ねる場合</td></tr>
+<tr><td><b>ExpressRoute Metro</b></td><td>1回線を同一都市の2拠点に分けて収容</td><td>標準回線と同じ</td><td>「Tokyo Metro」は一覧にあるが、掲載事業者はすべて「今後提供予定(現時点では回線作成が失敗)」の注記付き</td><td>現時点では選択肢にしにくい(2026年10月時点)</td></tr>
+</table></div>
+<p class="src">出典：N-1, N-6, N-7, N-8, N-9</p>
+
+<h3 id="s4-vpn">4.2 Site-to-Site VPN の詳細</h3>
+<h4>ゲートウェイの種類(新規に作れるのは AZ 付き)</h4>
+<div class="tbl"><table>
+<tr><th>SKU</th><th>S2S トンネル</th><th>総スループット目安</th><th>BGP</th><th>Japan East 月額目安(730時間)</th></tr>
+<tr><td>Basic</td><td>10</td><td>100 Mbps</td><td>×</td><td>本番非推奨・IPv6/Active-Active 不可</td></tr>
+<tr><td>VpnGw1AZ</td><td>30</td><td>650 Mbps</td><td>○</td><td>約 $153(約 24,150円)</td></tr>
+<tr><td>VpnGw2AZ(Gen2)</td><td>30</td><td>1.25 Gbps</td><td>○</td><td>約 $394(約 62,100円)</td></tr>
+<tr><td>VpnGw3AZ(Gen2)</td><td>30</td><td>2.5 Gbps</td><td>○</td><td>約 $1,007(約 158,700円)</td></tr>
+<tr><td>VpnGw4AZ(Gen2)</td><td>100</td><td>5 Gbps</td><td>○</td><td>約 $1,686(約 265,700円)</td></tr>
+<tr><td>VpnGw5AZ(Gen2)</td><td>100</td><td>10 Gbps</td><td>○</td><td>約 $2,935(約 462,300円)</td></tr>
+</table></div>
+<ul>
+<li>AZ なしの VpnGw1〜5 は 2025年11月1日から新規作成不可。既存分は 2026年9月以降に廃止予定とされている。Basic SKU は廃止しないと明記。</li>
+<li>新規作成には Standard SKU のパブリック IP が必須(Basic パブリック IP は自動移行が進行中)。</li>
+<li>S2S トンネルは 1〜10本が料金に含まれ、追加分は 1本 $0.015/時。別途パブリック IP 料金と送信データ転送料がかかる。</li>
+<li>料金統合ページには「AZ SKU を値下げ」との記載があるが、価格 API の値は AZ 版の方が高いまま(VpnGw1 $0.19/時 に対し VpnGw1AZ $0.21/時)。反映状況は未確認。</li>
+</ul>
+<h4>冗長構成</h4>
+<ul>
+<li><b>Active-Active</b>：Azure 側に Standard 静的パブリック IP を2つ使う。料金は Active-Standby と同じで増えるのは IP 代のみ。推奨はオンプレ側も2台にした <b>4トンネルのフルメッシュ</b>。</li>
+<li>Azure 側ゲートウェイはルートベースのみ(ポータルではポリシーベースを作れない)。</li>
+</ul>
+<h4>オンプレミス側の NW 機器要件</h4>
+<ul>
+<li>DC のインターネット回線に<b>固定グローバル IP</b>(NAT 配下に置く場合は NAT-T 対応)。</li>
+<li>IKEv2・ルートベース(VTI)・BGP に対応した VPN 機器。推奨暗号は IKE が AES256/SHA256/DH2、IPsec が AES256GCM。既定の SA ライフタイムは Phase1 28,800秒・Phase2 27,000秒。</li>
+<li>MSS クランプ：インターネット経由で IPv4 1360 バイト(IPv6 1340)。</li>
+<li><b>検証済みデバイス一覧の掲載状況</b>(出典 N-4)：
+  <ul>
+  <li>掲載あり：Cisco(ASA / ISR / ASR / Meraki MX 等)、Juniper SRX、Fortinet FortiGate、Palo Alto Networks、Check Point、IIJ SEIL(ポリシーベースのみ)、Fsas Technologies Si-R G、Allied Telesis AR 等</li>
+  <li>掲載なし：Yamaha(RTX 等)、NEC(UNIVERGE IX 等)。一覧にない機器でも動作する可能性はあり、その場合の設定可否・サポートは<b>機器メーカーに確認</b>するよう Learn に記載がある。</li>
+  </ul></li>
+</ul>
+<h4>BGP の AS 番号</h4>
+<ul>
+<li>Azure 予約で使えない ASN：8074 / 8075 / 12076、65515 / 65517 / 65518 / 65519 / 65520。</li>
+<li>社内で使えるプライベート ASN：64512〜65514、65521〜65534。Azure VPN ゲートウェイの既定 ASN は 65515 なので、<b>オンプレ側は別の値</b>にする。</li>
+<li>BGP ピアに APIPA(169.254.21.0〜169.254.22.255)を使う場合、Azure 側からはセッションを開始しない。</li>
+</ul>
+<p class="src">出典：N-1, N-2, N-3, N-4, N-5, N-16</p>
+
+<h3 id="s4-er">4.3 ExpressRoute の詳細</h3>
+<h4>日本のピアリングロケーションと掲載事業者</h4>
+<div class="tbl"><table>
+<tr><th>ロケーション</th><th>施設</th><th>Local SKU で使えるリージョン</th><th>掲載されている接続事業者(抜粋)</th></tr>
+<tr><td>Tokyo</td><td>Equinix TY4</td><td>Japan East</td><td>NTT DOCOMO BUSINESS(Flexible InterConnect 含む)、NTT EAST、KDDI、Softbank、IIJ、Equinix、Megaport、Colt、BBIX、AT&amp;T、Verizon 等。Equinix 経由で ARTERIA Networks、BroadBand Tower</td></tr>
+<tr><td>Tokyo2</td><td>AT TOKYO</td><td>Japan East</td><td>AT TOKYO、KDDI、Softbank、IIJ、Equinix、Megaport、Colt、BBIX、DE-CIX、Digital Realty、Tokai Communications、NTT DOCOMO BUSINESS - Flexible Interconnect 等</td></tr>
+<tr><td>Tokyo3</td><td>NEC</td><td>Japan East</td><td>NEC、SCSK、BBIX</td></tr>
+<tr><td>Osaka</td><td>Equinix OS1</td><td>Japan West</td><td>NTT DOCOMO BUSINESS、NTT SmartConnect、KDDI、Softbank、IIJ、AT TOKYO、Equinix、Megaport、Colt、BBIX、DE-CIX、Tokai Communications 等</td></tr>
+</table></div>
+<p class="src">出典：N-6(ロケーション別一覧)。事業者別一覧(N-7)では「NTT DOCOMO BUSINESS」(Flexible 以外)の東京・大阪が載っておらず、ページ間で表記が食い違っている。実際の提供可否は各事業者に確認が必要。</p>
+
+<h4>ハウジング先 DC 別の接続形態</h4>
+<div class="tbl"><table>
+<tr><th>ハウジング先</th><th>接続形態</th><th>依頼先</th></tr>
+<tr><td>上表の施設(Equinix TY4/OS1、AT TOKYO、NEC)にラックがある</td><td>DC 事業者の接続サービス(Equinix Fabric 等)で仮想接続、または ExpressRoute Direct の物理クロスコネクト</td><td>DC 事業者(構内配線・接続サービス)</td></tr>
+<tr><td>同じ事業者の別施設にある</td><td>事業者の施設間接続サービスでピアリングロケーションまで延ばす</td><td>DC 事業者</td></tr>
+<tr><td>上記以外の DC</td><td>通信事業者の閉域網(IP-VPN・広域イーサネット)のクラウド接続オプション経由</td><td>既存 WAN の通信事業者、または上表の接続事業者</td></tr>
+</table></div>
+
+<h4>回線の種類と料金(日本＝料金ゾーン2、USD/月)</h4>
+<div class="tbl"><table>
+<tr><th>帯域</th><th>Standard 従量</th><th>Standard 無制限</th><th>Premium 従量</th><th>Local(無制限)</th></tr>
+<tr><td>50 Mbps</td><td>55</td><td>610</td><td>155</td><td>提供なし</td></tr>
+<tr><td>100 Mbps</td><td>100</td><td>1,230</td><td>275</td><td>提供なし</td></tr>
+<tr><td>500 Mbps</td><td>290</td><td>5,200</td><td>1,090</td><td>提供なし</td></tr>
+<tr><td>1 Gbps</td><td>436</td><td>8,700</td><td>1,886</td><td>1,600</td></tr>
+<tr><td>10 Gbps</td><td>3,400</td><td>82,000</td><td>6,400</td><td>6,000</td></tr>
+</table></div>
+<ul>
+<li>従量プランの送信データは $0.05/GB(ゾーン2)。受信は無料。</li>
+<li>到達範囲：Local はピアリング拠点の近くの1〜2リージョンのみ(データ転送料込み)、Standard は国内全リージョン、Premium は全世界。日本国内(東日本・西日本)で完結するなら Standard で足りる。</li>
+<li>上記は Microsoft の回線料金のみ。<b>通信事業者・DC 事業者の回線料／接続料は別途</b>。</li>
+</ul>
+
+<h4>ExpressRoute ゲートウェイ(Azure 側)</h4>
+<div class="tbl"><table>
+<tr><th>SKU</th><th>帯域</th><th>学習経路数</th><th>FastPath</th><th>Japan East 時間単価</th></tr>
+<tr><td>ErGw1Az</td><td>1 Gbps</td><td>4,000</td><td>×</td><td>$0.361(月 約$264)</td></tr>
+<tr><td>ErGw2Az</td><td>2 Gbps</td><td>9,500</td><td>×</td><td>$0.632</td></tr>
+<tr><td>ErGw3Az</td><td>10 Gbps</td><td>9,500</td><td>○</td><td>$2.151</td></tr>
+<tr><td>ErGwScale</td><td>1 Gbps/単位(最大40)</td><td>9,500</td><td>10単位以上で○</td><td>$0.21/単位</td></tr>
+</table></div>
+
+<h4>冗長の考え方</h4>
+<ul>
+<li>Microsoft の区分は3段階。<b>Maximum</b>＝2ロケーションに回線2本(ミッションクリティカル向け推奨)、High＝Metro、Standard＝単一拠点(業務・ミッションクリティカル用途には非推奨)。</li>
+<li>1回線の中にも2本の BGP セッションがあり、両方が上がっていないと SLA 対象外。プライベートピアリング用に /30 を2つ(または /29 を1つ)用意する(L3 を事業者が提供する場合は事業者側で用意)。HSRP/VRRP は使えない。</li>
+<li>VPN をバックアップにする構成は Active-Passive のみ(同じ経路なら ExpressRoute 優先)。</li>
+</ul>
+
+<h4>Microsoft 365 との関係</h4>
+<p>ExpressRoute の Microsoft ピアリングで Microsoft 365 を通す使い方は、Microsoft が推奨しておらず承認制(未承認ではルートフィルタ作成がエラー)。Azure 接続とは切り分け、Microsoft 365 は従来どおりインターネット経由とするのが標準の前提になる。</p>
+<p class="src">出典：N-6〜N-15</p>
+
+<h3>4.4 Azure 側のネットワーク構成</h3>
+<div class="tbl"><table>
+<tr><th>構成</th><th>選ぶ条件(CAF の記載)</th><th>特徴</th></tr>
+<tr><td><b>Hub-Spoke(従来型)</b></td><td>拠点が少ない(S2S 30本未満)、ルーティングを自社で細かく制御したい</td><td>ハブ VNet に VPN/ER ゲートウェイ・Firewall・DNS を集約。コストを抑えやすく、任意の NVA を置ける</td></tr>
+<tr><td><b>Azure Virtual WAN</b></td><td>複数リージョンでフルメッシュ、SD-WAN、IPsec 拠点が30超、VPN と ER の中継が必要</td><td>マネージドなハブ。ハブのアドレスは最小 /24、Firewall を置くなら /22 推奨</td></tr>
+</table></div>
+<ul>
+<li><b>Azure Firewall</b>：Basic 250 Mbps / Standard 30 Gbps / Premium 100 Gbps。社内で使っている FW 製品の仮想版(NVA)を置く選択肢もある。</li>
+<li><b>DNS 連携</b>：Azure DNS Private Resolver を使う。オンプレ DNS → Azure は「受信エンドポイント」へ条件付きフォワード、Azure → オンプレは「送信エンドポイント＋転送ルールセット」。</li>
+<li><b>Private Endpoint</b>(PaaS をプライベート IP で使う)を使う場合、<code>privatelink.blob.core.windows.net</code> 等の Private DNS ゾーンをオンプレから引けるよう、上記のフォワード設定が必要。</li>
+<li><b>インターネットへの出口</b>：2つの方式がある。
+  <ul><li>Azure 側に出口を持つ(NAT Gateway、Azure Firewall 等)</li>
+  <li>強制トンネリングでオンプレの出口に集約(VPN は BGP で 0.0.0.0/0 を広告するか Default Site を設定)。ExpressRoute でデフォルトルートを広告すると Windows のライセンス認証に影響すると注記あり。</li></ul></li>
+<li><b>既定の送信アクセスの変更</b>：2026年3月31日より後にリリースされた API バージョン(およびポータル)で作る新規 VNet のサブネットは、既定でインターネットに出られない。NAT Gateway・パブリック IP・Firewall 等の出口を明示しないと Windows のライセンス認証や Windows Update が動かない。既存 VNet は変わらない。</li>
+</ul>
+<p class="src">出典：N-17〜N-24</p>
+
+<h3 id="s4-ip">4.5 IP 体系の設計</h3>
+<h4>ルール(公式記載)</h4>
+<ul>
+<li>オンプレミス・拠点・委託先接続で<b>使っている範囲と重複させない</b>(重複すると接続・ピアリング不可)。</li>
+<li>推奨は RFC1918(10/8・172.16/12・192.168/16)。<b>100.64.0.0/10 もプライベートとして使用可</b>。</li>
+<li>使えない範囲：224.0.0.0/4、255.255.255.255/32、127.0.0.0/8、169.254.0.0/16、168.63.129.16/32。</li>
+<li>各サブネットで5アドレスが予約される(先頭・.1・.2・.3・最終)。サブネットは /29〜。</li>
+<li>ブロードキャスト・マルチキャスト・GRE は通らない。旧来のブロードキャスト依存の仕組み(一部のクラスタ・ライセンスサーバー等)は事前確認が必要。</li>
+</ul>
+<h4>専用サブネットの大きさ</h4>
+<div class="tbl"><table>
+<tr><th>サブネット名(名前固定)</th><th>サイズ</th><th>備考</th></tr>
+<tr><td>GatewaySubnet</td><td>/27 以上(Hub-Spoke 参照構成は /26 推奨)</td><td>VPN と ER の共存は /27 以上必須。NSG・0.0.0.0/0 の UDR 不可</td></tr>
+<tr><td>AzureFirewallSubnet</td><td>/26</td><td></td></tr>
+<tr><td>AzureFirewallManagementSubnet</td><td>/26</td><td>強制トンネリング時に必要</td></tr>
+<tr><td>AzureBastionSubnet</td><td>/26 以上</td><td>踏み台サービスを使う場合</td></tr>
+<tr><td>RouteServerSubnet</td><td>/26 以上</td><td>Route Server を使う場合</td></tr>
+<tr><td>DNS Private Resolver 用(受信・送信で各1)</td><td>/28〜/24</td><td>他リソースと共有不可</td></tr>
+</table></div>
+<h4>アドレス計画の例(Hub-Spoke・2リージョンの場合)</h4>
+<p>以下は書き方の例。実際の範囲は社内 IP 台帳の空き状況で決める。</p>
+<pre>Azure 全体            10.200.0.0/14   (オンプレ未使用の連続ブロックを確保)
+├ Japan East          10.200.0.0/16
+│ ├ Hub VNet          10.200.0.0/22
+│ │ ├ GatewaySubnet               10.200.0.0/26
+│ │ ├ AzureFirewallSubnet         10.200.0.64/26
+│ │ ├ AzureFirewallManagementSubnet 10.200.0.128/26
+│ │ ├ AzureBastionSubnet          10.200.0.192/26
+│ │ ├ RouteServerSubnet           10.200.1.0/26
+│ │ ├ snet-dns-inbound            10.200.1.64/28
+│ │ └ snet-dns-outbound           10.200.1.80/28
+│ └ Spoke VNet        10.200.4.0/22 〜 (ワークロード単位で /22〜/24 を払い出し)
+└ Japan West          10.201.0.0/16  (DR・2拠点目用に同じ構成で予約)
+ExpressRoute 用 BGP ピア  /30 × 2 (回線ごと。事業者 L3 提供なら事業者側)
+BGP ASN               オンプレ側 64512〜65514 から1つ(65515 は使わない)</pre>
+<ul>
+<li>オンプレ側ルーター・FW には、Azure に割り当てた集約経路(例：10.200.0.0/14)を Azure 向けとして1本で載せられるよう、<b>連続した範囲</b>で確保するのが運用上扱いやすい。</li>
+<li>ExpressRoute で Azure から広告できる経路は1接続あたり IPv4 1,000、オンプレから受け取れる経路はプライベートピアリングで 4,000(Premium で 10,000)。社内の細かい経路を全部流さず集約するよう設計する。</li>
+<li>IPv6 は VPN の S2S では使えるが、Virtual WAN・Route Server・Azure Firewall は IPv4 のみ。</li>
+</ul>
+<p class="src">出典：N-12, N-13, N-15, N-25〜N-29</p>
+
+<h3>4.6 社内 NW 側で必要になる作業(チェックリスト)</h3>
+<ol>
+<li>Azure 用アドレス範囲の確保と IP 台帳への登録</li>
+<li>VPN 機器(または ER 接続ルーター)の選定・設定。既存機器を使う場合は検証済み一覧・メーカーの設定例を確認</li>
+<li>DC の境界 FW に IPsec(UDP 500/4500、ESP)と Azure ゲートウェイの IP を許可</li>
+<li>社内ルーティングへの Azure 経路の追加(BGP 再配布または静的経路)</li>
+<li>社内 DNS への条件付きフォワーダー追加(Azure の受信エンドポイント宛て)</li>
+<li>社内 FW の Azure ↔ オンプレ間通信ポリシー(どのセグメントからどのポートを通すか)</li>
+<li>帯域見積り：バックアップ・データ移行・業務トラフィックの量から VPN の SKU／ER の帯域を決める</li>
+</ol>
+
+<!-- ============================================================ -->
+<h2 id="s5">5. 観点②：Azure の契約</h2>
+
+<h3>5.1 購入経路の比較</h3>
+<div class="tbl"><table>
+<tr><th>経路</th><th>契約相手</th><th>支払い・通貨</th><th>特徴</th><th>向く場面</th></tr>
+<tr><td><b>Web 直販 従量課金</b>(MOSP)</td><td>Microsoft(Web 申込)</td><td>クレジットカード(プリペイド不可)。円建て。実績6か月以上等の条件で請求書払いへ切替申請可</td><td>最短で開始可能。コミットなし。新規の請求アカウントで作れるサブスクリプションは最大5個</td><td>検証の最初期</td></tr>
+<tr><td><b>MCA</b>(Microsoft 顧客契約)</td><td>Microsoft</td><td>月1回請求(毎月5日発行)。価格は USD 建て、請求は円(前月の為替レートで換算)。営業経由は既定で振込</td><td>請求プロファイル・請求書セクションで部門別に請求を分けられる。サブスクリプション作成権限だけを渡すロールあり</td><td>Microsoft と直接契約する中〜大規模</td></tr>
+<tr><td><b>EA</b>(Enterprise Agreement)</td><td>Microsoft(直接 or 販売店経由)</td><td>Azure 前払い(コミット)から消費、超過分は請求。現地通貨建て価格</td><td>登録→部門→アカウント→サブスクリプションの階層。満了後は割引なし価格に</td><td>既に EA を持つ企業で、Azure を同じ枠に入れる場合</td></tr>
+<tr><td><b>CSP</b>(Azure plan)</td><td>CSP パートナー(顧客は MCA に同意)</td><td>価格・通貨・請求方法はパートナーが決める(円建て・後払いが多い)。最低利用額なし</td><td>一次サポートはパートナー。請求書払いがすぐ使える例が多い</td><td>請求書払いで小さく始めたい、パートナーの支援も受けたい</td></tr>
+<tr><td>無料アカウント</td><td>Microsoft</td><td>USD$200 クレジット(30日)</td><td>個人単位の試用向け</td><td>担当者の学習用(業務利用の契約にはしない)</td></tr>
+</table></div>
+<p class="src">出典：C-1〜C-7</p>
+
+<h3>5.2 既存の Microsoft 365 契約との関係</h3>
+<ul>
+<li><b>同じ Entra ID テナントに Azure サブスクリプションを作れる</b>。CAF も既存の社内テナント1つを使うことを推奨。</li>
+<li>ただし契約(請求)は別。1つのテナントの下に、異なる契約に属するサブスクリプションが共存できる。M365 を EA や CSP で買っていても、Azure を同じ経路で買う必要はない。</li>
+<li>M365 を買っている経路(EA の販売店／CSP パートナー／Microsoft 営業)に Azure の見積を依頼すると、既存の取引口座・与信を流用できる場合が多い(各社の条件次第)。</li>
+<li>2026年5月1日から、サブスクリプションをテナント外へ出す・入れる操作は既定で「誰も不可」。テナントを誤って作り分けると移動が難しいため、<b>Azure 用に新しいテナントを作らない</b>よう申込み担当に周知する。</li>
+<li>2026年10月15日以降、EA の請求ロールには職場アカウント(Entra ID)のみ割り当て可能(個人の Microsoft アカウント不可)。</li>
+</ul>
+<p class="src">出典：C-8〜C-11, O-6</p>
+
+<h3>5.3 EA の現状(2026年10月時点)</h3>
+<ul>
+<li>公式に確認できたこと：
+  <ul><li>2025年11月1日以降、EA のオンラインサービス価格はレベル A〜D で一本化(Azure は従来から一貫価格)。</li>
+  <li>EA から CSP(Azure)への移行ツールの対象パートナーが 2026年7月に拡大。</li>
+  <li>azure.microsoft.com の EA 紹介ページは営業問い合わせページへ転送されている。</li></ul></li>
+<li><b>未確認</b>：「一定規模未満の EA は更新できず CSP や MCA へ移る」「EA の新規受付停止」といった情報は第三者ブログにしか見当たらず、公式文書は確認できなかった。<b>EA を前提にする場合は Microsoft 営業／販売店に新規・更新可否を確認</b>する必要がある。</li>
+<li><b>未確認</b>：Microsoft 営業経由の MCA を直接結べる国の一覧に日本が入っていない(日本はパートナー経由 EA の顧客向けの一覧に掲載)。日本で直接 MCA を結べるかは Microsoft 営業に確認が必要。</li>
+</ul>
+<p class="src">出典：C-12〜C-15</p>
+
+<h3>5.4 選び方(複数の可能性)</h3>
+<div class="tbl"><table>
+<tr><th>状況</th><th>候補1</th><th>候補2</th></tr>
+<tr><td>M365 を EA で契約中</td><td>同じ EA に Azure を追加(更新時期・新規可否を販売店に確認)</td><td>CSP で Azure だけ別に購入</td></tr>
+<tr><td>M365 を CSP で契約中</td><td>同じ CSP パートナーで Azure plan を追加</td><td>規模が大きくなったら MCA / MACC を Microsoft 営業と協議</td></tr>
+<tr><td>M365 を MCA で契約中</td><td>同じ請求アカウントに Azure を追加(請求プロファイルを分ける)</td><td>CSP で別購入</td></tr>
+<tr><td>規模未定・まず検証</td><td>CSP(請求書払い・最低額なし)</td><td>Web 直販の従量課金(カード払い、後で切替)</td></tr>
+</table></div>
+
+<h3>5.5 割引・コミット</h3>
+<div class="tbl"><table>
+<tr><th>制度</th><th>内容</th><th>注意点</th></tr>
+<tr><td>Reservations(予約)</td><td>1年/3年で VM 等を最大72%割引。前払い・月払いあり</td><td>返金は直近12か月累計 USD 50,000 まで。同種の交換可</td></tr>
+<tr><td>Savings plan for compute</td><td>1時間あたりの利用額を1年/3年コミット、最大65%割引</td><td>解約・返金不可</td></tr>
+<tr><td>Azure Hybrid Benefit</td><td>SA 付き Windows Server・SQL Server ライセンスの持ち込み(Windows 最大80%)</td><td>移行期間の180日はオンプレと二重利用可。それ以外はどちらか一方。<b>既存ライセンスの SA 有無の棚卸し</b>が前提</td></tr>
+<tr><td>MACC</td><td>一定期間の Azure 利用額を約束する契約</td><td>未達分は請求される(shortfall)。直接契約の MCA/EA で追跡</td></tr>
+<tr><td>Dev/Test 価格</td><td>Visual Studio サブスクライバーの開発・テスト用割引</td><td>本番利用不可・SLA なし</td></tr>
+</table></div>
+<p class="src">出典：C-16〜C-20</p>
+
+<h3>5.6 確認しておく契約文書</h3>
+<ul>
+<li><b>製品条項(Product Terms)とデータ保護補遺(DPA)</b>：最新 DPA は 2026年5月22日版(日本語版あり)。Azure の主要サービスを日本の Geo にデプロイすると、保存データは日本国内に保管される(例外サービスあり)。</li>
+<li><b>準拠法・管轄</b>：CSP 向け MCA 日本語版(販売店サイト掲載の写し)では「日本法」「東京地方裁判所が第一審の専属的合意管轄」。正式な締結版は Microsoft の MCA ページで確認が必要。</li>
+<li><b>SLA</b>：最新は 2026年10月版(英語のみ)、日本語版は 2026年9月版。</li>
+<li>社内の法務審査(約款型契約の受け入れ、個人情報の委託先管理)の対象になるかを事前に確認する。</li>
+</ul>
+<p class="src">出典：C-21〜C-24</p>
+
+<h3>5.7 サポート契約</h3>
+<div class="tbl"><table>
+<tr><th>プラン</th><th>月額</th><th>重大度 A の初回応答</th></tr>
+<tr><td>Basic</td><td>無料(技術サポートなし)</td><td>—</td></tr>
+<tr><td>Developer</td><td>USD$29</td><td>(C: 8営業時間)</td></tr>
+<tr><td>Standard</td><td>USD$100</td><td>1時間以内</td></tr>
+<tr><td>Professional Direct</td><td>USD$1,000</td><td>1時間以内＋エスカレーション管理</td></tr>
+<tr><td>統合エンタープライズ(Unified)</td><td>要問い合わせ</td><td>Azure 15分以内</td></tr>
+</table></div>
+<ul>
+<li>CSP の場合は一次サポートがパートナー。パートナーのサポート範囲と Microsoft へのエスカレーション経路を契約前に確認する。</li>
+<li>EA に Standard サポートを無償で付ける特典は 2024年6月30日で終了。Premier は販売終了済みで後継は Unified。</li>
+<li>既に M365 で Unified を契約している場合、Azure も対象に含まれるかを契約内容で確認する。</li>
+</ul>
+<p class="src">出典：C-25〜C-27</p>
+
+<h3>5.8 契約の手順</h3>
+<ol>
+<li>M365 の契約経路・契約番号・担当営業／パートナーを確認</li>
+<li>パターン(A/B/C)と初年度の利用額見込みを整理し、5.4 の表で候補経路を2つ程度に絞る</li>
+<li>候補先に見積・条件(支払方法、通貨、サポート範囲、最低額、解約条件)を依頼</li>
+<li>社内稟議・法務審査(DPA、準拠法、委託先管理)</li>
+<li>契約締結(CSP はパートナー契約＋顧客による MCA 同意、MCA/EA は Microsoft・販売店と締結)</li>
+<li>請求アカウントの管理者・請求閲覧者を Entra ID の職場アカウントで設定、請求書払いの承認を確認</li>
+<li>既存テナントにサブスクリプションを作成し、管理グループへ配置(6.2)</li>
+<li>予算とアラートを設定(予算超過でもリソースは止まらないため、通知先と対応手順を決める)</li>
+</ol>
+
+<!-- ============================================================ -->
+<h2 id="s6">6. その他に想定される事項</h2>
+
+<h3 id="s6-id">6.1 ID・アクセス管理</h3>
+<ul>
+<li><b>管理者 MFA の必須化</b>：Azure ポータル等(Phase 1、2024年10月〜)に加え、CLI・PowerShell・REST API・IaC ツール(Phase 2、2025年10月1日〜)も作成・更新・削除で MFA 必須。延期期限は過ぎており、オプトアウト不可。緊急用アカウントも対象。<b>人のアカウントを自動処理に使っている場合は、マネージド ID・サービスプリンシパルへの切替が必要</b>。</li>
+<li><b>緊急アクセス用アカウント</b>：2つ以上、クラウド専用(.onmicrosoft.com)、認証はパスキー(FIDO2)か証明書ベース。サインイン時アラート、90日ごとの動作確認。</li>
+<li><b>PIM</b>(必要なときだけ管理者権限を有効化)：Entra ID P2 または Entra ID Governance のライセンスが必要。M365 の契約に含まれているか確認(E5 等)。</li>
+<li><b>条件付きアクセス</b>：Entra ID P1 以上。「Azure 管理には MFA 必須」等のポリシーを作る。</li>
+<li>オンプレ AD との同期：既存の Entra Connect をそのまま使える。Microsoft は Cloud Sync を戦略的方向と位置づけ。</li>
+</ul>
+<p class="src">出典：O-7〜O-11</p>
+
+<h3 id="s6-lz">6.2 ガバナンス(ランディングゾーン)</h3>
+<ul>
+<li>Cloud Adoption Framework(CAF)は Strategy → Plan → Ready → Adopt → Govern → Secure → Manage の7フェーズ。Azure 利用開始は主に Ready(ランディングゾーン準備)にあたる。</li>
+<li><b>管理グループの推奨階層</b>：ルート直下に中間ルート → Platform(Security / Management / Connectivity / Identity)と Landing zones(Corp / Online)、Sandboxes、Decommissioned。3〜4段に抑え、環境(本番/検証)や地域で分けない。</li>
+<li>新規サブスクリプションの既定配置先をルート直下から Sandbox 等へ変更しておく。</li>
+<li><b>実装方法</b>：推奨は IaC アクセラレータ(Bicep / Terraform、GitHub・Azure DevOps 対応)。IaC 経験がない場合はポータル版もある(後で IaC への移行推奨)。</li>
+<li><b>Azure Policy</b>：まず監査(audit)で始め、リージョン制限(Japan East/West のみ)・タグ必須・パブリック IP 禁止等を段階適用。</li>
+<li><b>命名規則とタグ</b>：例 <code>vm-sql-test-001</code>。タグは1リソース50組、継承されない(Policy で補完)。日本語タグは VM のメタデータ取得で不具合を起こすおそれがあると警告あり。</li>
+<li><b>リソースロック</b>：ReadOnly は VM 起動も止める等の副作用があるため、まず CanNotDelete を基本にする。</li>
+</ul>
+<p class="src">出典：O-1〜O-6, O-12〜O-16</p>
+
+<h3>6.3 セキュリティ</h3>
+<ul>
+<li><b>Microsoft Defender for Cloud</b>：構成不備の検出(Foundational CSPM)は無料。攻撃経路分析・規制準拠評価は有料の Defender CSPM。Defender for Servers はオンプレサーバーにも適用可。</li>
+<li>既存の SOC・SIEM・EDR とどう連携するか(ログ転送先、アラートの受け手)を決める。</li>
+<li>Service Trust Portal で ISO・SOC 報告書等を取得し、社内のセキュリティ審査資料にする(Entra 組織アカウントでサインイン)。</li>
+</ul>
+
+<h3 id="s6-ops">6.4 運用・監視</h3>
+<ul>
+<li><b>Log Analytics</b>：保持は既定30日(31日分は料金込み)、最大2年(長期保持で12年)。課金は取り込み量と保持期間。</li>
+<li><b>Azure Arc</b>：オンプレのサーバーを Azure から一元管理(インベントリ・タグ・ポリシー)。コントロールプレーンは無料、Update Manager 等は有料。SA 付き Windows Server は申告で一部機能が追加料金なし。</li>
+<li><b>Azure Update Manager</b>：Azure VM は無料、Arc サーバーは1台あたり月額課金(SA・Defender for Servers Plan 2 等で無料化)。</li>
+<li>既存の運用監視ツール(オンプレの監視サーバー等)から Azure を監視するのか、Azure Monitor に寄せるのかを決める。</li>
+</ul>
+
+<h3>6.5 バックアップ・DR</h3>
+<ul>
+<li><b>Azure Backup</b>：Azure VM・DB・Files 等。オンプレは MARS エージェント／MABS 経由で Azure に保管可。既定の冗長化は GRS(東西リージョン複製)。不変バックアップ・論理削除あり(ランサムウェア対策)。</li>
+<li><b>Azure Site Recovery</b>：VMware・Hyper-V・物理サーバーから Azure への複製で、オンプレ DC の DR 先として使える。本番を止めずに DR 訓練が可能。</li>
+<li>「オンプレ DC のバックアップ／DR 先」は、Azure 利用開始の最初の用途として選ばれやすい(データ転送量が帯域設計に直結)。</li>
+</ul>
+
+<h3>6.6 移行評価</h3>
+<ul>
+<li><b>Azure Migrate</b>(無料)：アプライアンス(Windows Server 2022/2025、8 vCPU、32GB 目安)を DC 内に置き、VMware は1台で最大10,000台を検出。エージェントレスで依存関係(サーバー間通信)を分析し、TCO 比較のビジネスケースを作れる。アプライアンスはインターネット接続(プロキシ可)が必要。</li>
+<li><b>Azure VMware Solution</b>：Japan East・Japan West で提供。VMware 環境をそのまま持ち出す選択肢。ホストの割り当て枠は事前申請が必要、最小3ホスト。</li>
+</ul>
+
+<h3>6.7 日本リージョン・コンプライアンス</h3>
+<ul>
+<li>Japan East(東京・埼玉)、Japan West(大阪)とも可用性ゾーン3つ、相互にペアリージョン。</li>
+<li><b>ISMAP</b>：Azure・Office 365 が対象サービスとして掲載(登録番号・登録日は ISMAP 公式リストで要確認)。</li>
+<li><b>FISC</b>(金融機関の場合)：外部評価の資料あり。ただし Learn の記載は旧版の基準が混在しており、最新版への対応は Microsoft 営業へ確認が必要。</li>
+<li>業界規制・取引先との契約(データの国外持ち出し禁止条項等)がある場合は、利用するサービスがデータ所在の例外に当たらないか確認する。</li>
+</ul>
+
+<h3 id="s6-rule">6.8 社内規程・体制</h3>
+<ul>
+<li>クラウド利用基準・情報セキュリティ規程・情報資産の格付けに、パブリッククラウドの扱いがあるか。なければ利用開始前の改定・新設が必要になる場合がある。</li>
+<li>外部委託先(クラウド事業者)としての審査、個人情報保護法上の委託・第三者提供の整理。</li>
+<li>費用負担のルール(部門配賦、タグでの按分)、サブスクリプションの払い出し申請フロー。</li>
+<li>運用体制：Azure の管理者・請求管理者・セキュリティ監視の担当を決め、権限を分離する。</li>
+</ul>
+
+<h3>6.9 人材・学習</h3>
+<div class="tbl"><table>
+<tr><th>資格</th><th>対象</th><th>状態(2026年10月)</th></tr>
+<tr><td>AZ-900 Azure Fundamentals</td><td>関係者全般</td><td>現行・日本語受験可</td></tr>
+<tr><td>AZ-104 Azure Administrator</td><td>構築・運用担当</td><td>現行(12か月ごと更新)</td></tr>
+<tr><td>AZ-700 Azure Network Engineer</td><td>NW 担当</td><td>現行</td></tr>
+<tr><td>AZ-305 Solutions Architect Expert</td><td>設計担当(AZ-104 前提)</td><td>現行</td></tr>
+<tr><td>AZ-500 / AZ-800 / AZ-801 / AZ-204</td><td>—</td><td>2026年7〜9月に廃止済み</td></tr>
+</table></div>
+
+<h3>6.10 Microsoft の支援プログラム</h3>
+<ul>
+<li>旧 Azure Migrate and Modernize・Azure Innovate は 2025年7月に「Azure Accelerate」に統合され、現在は「Frontier Accelerate for Azure」(旧 URL から転送)。Microsoft 技術者による無償の構築支援(Cloud Accelerate Factory)、Azure クレジット、評価費用の補助、認定試験50%割引等。申込みは Microsoft 営業または Azure 専門パートナー経由。</li>
+<li>旧 FastTrack for Azure のページも同ページへ転送されており、単独プログラムとしての現状は未確認。</li>
+</ul>
+<p class="src">出典：O-17〜O-30</p>
+
+<!-- ============================================================ -->
+<h2 id="s7">7. 自社内で完結できる作業／外部依頼が必要な作業と依頼先候補</h2>
+<div class="tbl"><table>
+<tr><th>作業</th><th>判定</th><th>難しい理由</th><th>依頼先候補</th></tr>
+<tr><td>IP 台帳整備・アドレス設計</td><td><span class="tag in">自社可</span></td><td>—</td><td>—</td></tr>
+<tr><td>Site-to-Site VPN 構築</td><td><span class="tag in">自社可</span></td><td>検証済み一覧にない機器(Yamaha・NEC 等)は設定例・サポートをメーカーに確認</td><td>機器メーカー、または機器の保守契約先</td></tr>
+<tr><td>ExpressRoute 回線の手配</td><td><span class="tag out">外部必須</span></td><td>回線・接続サービスは事業者の提供物</td><td>接続事業者(NTT DOCOMO BUSINESS、KDDI、Softbank、IIJ、NTT EAST、Colt、Megaport、BBIX 等)／ハウジング先 DC 事業者(Equinix、AT TOKYO、NEC 等)</td></tr>
+<tr><td>DC 内のクロスコネクト・構内配線</td><td><span class="tag out">外部必須</span></td><td>DC の構内工事は事業者が実施</td><td>ハウジング先 DC 事業者</td></tr>
+<tr><td>ExpressRoute の Azure 側設定・BGP 設定</td><td><span class="tag mix">一部外部</span></td><td>L3 を事業者が提供する場合、BGP は事業者側で設定。自社 L2 接続なら自社で設定</td><td>回線事業者</td></tr>
+<tr><td>契約締結</td><td><span class="tag mix">相手方あり</span></td><td>契約相手との交渉・見積が必要</td><td>Microsoft 営業／M365 の販売店／CSP パートナー(公開情報で確認できた例：SB C&amp;S、TD SYNNEX、ダイワボウ情報システム、大塚商会、NTTデータ 等)</td></tr>
+<tr><td>ID(MFA・PIM・条件付きアクセス)</td><td><span class="tag in">自社可</span></td><td>M365 の運用経験を流用できる</td><td>—</td></tr>
+<tr><td>ランディングゾーン構築</td><td><span class="tag mix">規模次第</span></td><td>パターンA の規模ならポータル版で自社可。本番基盤・IaC 化は Azure 経験者がいないと期間が延びやすい</td><td>Azure 専門パートナー(Microsoft のパートナー検索で Azure の Specialization 保有企業)、Frontier Accelerate for Azure</td></tr>
+<tr><td>セキュリティ監視の常時運用(24時間)</td><td><span class="tag mix">体制次第</span></td><td>夜間休日の体制がない場合</td><td>既存の SOC／MSSP 委託先、Azure MSP パートナー</td></tr>
+<tr><td>大規模移行の評価・計画</td><td><span class="tag mix">規模次第</span></td><td>Azure Migrate で自社評価は可能。数百台以上の移行計画は外部支援が一般的</td><td>Azure 専門パートナー、Microsoft(Frontier Accelerate for Azure)</td></tr>
+<tr><td>法務・規程対応</td><td><span class="tag in">自社可</span></td><td>—</td><td>必要に応じ顧問弁護士</td></tr>
+</table></div>
+<div class="note">CSP パートナーの例は、各社の公開ページで Azure の取り扱いを確認できたもの。推奨・優劣を示すものではない。</div>
+
+<!-- ============================================================ -->
+<h2 id="s8">8. 未確認事項と確認先</h2>
+<div class="tbl"><table>
+<tr><th>項目</th><th>状況</th><th>確認先</th></tr>
+<tr><td>EA の新規・更新可否(一定規模未満の扱い)</td><td>第三者情報のみ、公式文書なし</td><td>Microsoft 営業・EA 販売店</td></tr>
+<tr><td>日本で Microsoft 営業経由の MCA を直接結べるか</td><td>公式の国一覧に日本なし</td><td>Microsoft 営業</td></tr>
+<tr><td>EA の Azure 最低コミット額</td><td>公式の数値なし</td><td>Microsoft 営業・EA 販売店</td></tr>
+<tr><td>ExpressRoute の各事業者の提供可否・料金・開通期間</td><td>Learn の一覧のみ(ページ間の表記揺れあり)</td><td>各接続事業者</td></tr>
+<tr><td>Tokyo Metro の提供開始時期</td><td>「今後提供予定」</td><td>Microsoft・各事業者</td></tr>
+<tr><td>VPN の AZ SKU 値下げの反映</td><td>価格 API は旧価格のまま</td><td>料金計算ツール・見積</td></tr>
+<tr><td>ER ゲートウェイの AZ なし SKU の廃止日</td><td>記載なし</td><td>Azure Updates</td></tr>
+<tr><td>Yamaha・NEC 製ルーターでの Azure VPN 接続</td><td>検証済み一覧に掲載なし</td><td>各メーカー</td></tr>
+<tr><td>ISMAP 登録番号・FISC 最新版対応</td><td>Learn は旧情報混在</td><td>ISMAP 公式リスト、Microsoft 営業</td></tr>
+<tr><td>Frontier Accelerate for Azure の正式な開始日・条件</td><td>パートナー向けページは閲覧不可</td><td>Microsoft 営業・パートナー</td></tr>
+</table></div>
+
+<!-- ============================================================ -->
+<h2 id="s9">9. 出典一覧</h2>
+<p class="src">すべて 2026年10月1日に取得。括弧内は Microsoft Learn の ms.date(内容の更新日)。</p>
+<h4>ネットワーク(N)</h4>
+<ol class="src">
+<li>N-1 <a href="https://learn.microsoft.com/en-us/azure/vpn-gateway/about-gateway-skus" target="_blank" rel="noopener">VPN Gateway SKUs</a>(2026-06-11)</li>
+<li>N-2 <a href="https://learn.microsoft.com/en-us/azure/vpn-gateway/gateway-sku-consolidation" target="_blank" rel="noopener">VPN Gateway SKU consolidation and migration</a>(2026-08-11)</li>
+<li>N-3 <a href="https://learn.microsoft.com/en-us/azure/vpn-gateway/about-active-active-gateways" target="_blank" rel="noopener">Active-active VPN gateways</a>(2026-08-27)</li>
+<li>N-4 <a href="https://learn.microsoft.com/en-us/azure/vpn-gateway/vpn-gateway-about-vpn-devices" target="_blank" rel="noopener">About VPN devices / validated devices</a>(2025-03-31)</li>
+<li>N-5 <a href="https://learn.microsoft.com/en-us/azure/vpn-gateway/vpn-gateway-vpn-faq" target="_blank" rel="noopener">VPN Gateway FAQ</a>(2026-06-04)</li>
+<li>N-6 <a href="https://learn.microsoft.com/en-us/azure/expressroute/expressroute-locations-providers" target="_blank" rel="noopener">ExpressRoute locations and providers(ロケーション別)</a>(2026-09-16)</li>
+<li>N-7 <a href="https://learn.microsoft.com/en-us/azure/expressroute/expressroute-locations" target="_blank" rel="noopener">ExpressRoute locations(事業者別)</a>(2026-09-16)</li>
+<li>N-8 <a href="https://learn.microsoft.com/en-us/azure/expressroute/metro" target="_blank" rel="noopener">ExpressRoute Metro</a>(2026-08-12)</li>
+<li>N-9 <a href="https://learn.microsoft.com/en-us/azure/expressroute/expressroute-erdirect-about" target="_blank" rel="noopener">ExpressRoute Direct</a>(2026-03-02)</li>
+<li>N-10 <a href="https://learn.microsoft.com/en-us/azure/expressroute/expressroute-faqs" target="_blank" rel="noopener">ExpressRoute FAQ</a>(2026-03-31)</li>
+<li>N-11 <a href="https://azure.microsoft.com/en-us/pricing/details/expressroute/" target="_blank" rel="noopener">ExpressRoute pricing</a> ／ <a href="https://prices.azure.com/api/retail/prices" target="_blank" rel="noopener">Azure Retail Prices API</a></li>
+<li>N-12 <a href="https://learn.microsoft.com/en-us/azure/expressroute/expressroute-about-virtual-network-gateways" target="_blank" rel="noopener">ExpressRoute virtual network gateways</a>(2026-09-05)</li>
+<li>N-13 <a href="https://learn.microsoft.com/en-us/azure/expressroute/design-architecture-for-resiliency" target="_blank" rel="noopener">Design for resiliency with ExpressRoute</a>(2026-03-12)</li>
+<li>N-14 <a href="https://learn.microsoft.com/en-us/azure/expressroute/use-s2s-vpn-as-backup-for-expressroute-privatepeering" target="_blank" rel="noopener">S2S VPN as backup for ExpressRoute</a>(2026-03-12)／<a href="https://learn.microsoft.com/en-us/azure/expressroute/how-to-configure-coexisting-gateway-portal" target="_blank" rel="noopener">Coexisting gateways</a>(2025-01-31)</li>
+<li>N-15 <a href="https://learn.microsoft.com/en-us/azure/expressroute/expressroute-routing" target="_blank" rel="noopener">ExpressRoute routing requirements</a>(2026-08-27)</li>
+<li>N-16 <a href="https://learn.microsoft.com/en-us/azure/vpn-gateway/bgp-howto" target="_blank" rel="noopener">Configure BGP for VPN Gateway</a>(2026-08-27)／<a href="https://azure.microsoft.com/en-us/pricing/details/vpn-gateway/" target="_blank" rel="noopener">VPN Gateway pricing</a></li>
+<li>N-17 <a href="https://learn.microsoft.com/en-us/azure/cloud-adoption-framework/ready/azure-best-practices/define-an-azure-network-topology" target="_blank" rel="noopener">Define an Azure network topology(CAF)</a>(2025-08-25)</li>
+<li>N-18 <a href="https://learn.microsoft.com/en-us/azure/architecture/networking/architecture/hub-spoke" target="_blank" rel="noopener">Hub-spoke network topology</a>(2026-04-10)</li>
+<li>N-19 <a href="https://learn.microsoft.com/en-us/azure/virtual-wan/virtual-wan-faq" target="_blank" rel="noopener">Virtual WAN FAQ</a>(2026-05-27)</li>
+<li>N-20 <a href="https://learn.microsoft.com/en-us/azure/firewall/choose-firewall-sku" target="_blank" rel="noopener">Choose the right Azure Firewall SKU</a>(2026-07-17)</li>
+<li>N-21 <a href="https://learn.microsoft.com/en-us/azure/dns/dns-private-resolver-overview" target="_blank" rel="noopener">Azure DNS Private Resolver</a>(2026-06-22)</li>
+<li>N-22 <a href="https://learn.microsoft.com/en-us/azure/private-link/private-endpoint-dns" target="_blank" rel="noopener">Private endpoint DNS zone values</a>(2026-08-11)／<a href="https://learn.microsoft.com/en-us/azure/private-link/private-endpoint-dns-integration" target="_blank" rel="noopener">DNS integration</a>(2025-06-25)</li>
+<li>N-23 <a href="https://learn.microsoft.com/en-us/azure/vpn-gateway/vpn-gateway-forced-tunneling-rm" target="_blank" rel="noopener">Forced tunneling(VPN)</a>(2025-03-31)／<a href="https://learn.microsoft.com/en-us/azure/firewall/forced-tunneling" target="_blank" rel="noopener">Azure Firewall forced tunneling</a>(2026-03-28)</li>
+<li>N-24 <a href="https://learn.microsoft.com/en-us/azure/virtual-network/ip-services/default-outbound-access" target="_blank" rel="noopener">Default outbound access</a>(2026-07-24)</li>
+<li>N-25 <a href="https://learn.microsoft.com/en-us/azure/virtual-network/virtual-networks-faq" target="_blank" rel="noopener">Virtual Network FAQ</a>(2026-07-08)</li>
+<li>N-26 <a href="https://learn.microsoft.com/en-us/azure/firewall/management-nic" target="_blank" rel="noopener">Azure Firewall management NIC</a>(2026-03-28)</li>
+<li>N-27 <a href="https://learn.microsoft.com/en-us/azure/bastion/configuration-settings" target="_blank" rel="noopener">Azure Bastion configuration settings</a>(2025-11-24)</li>
+<li>N-28 <a href="https://learn.microsoft.com/en-us/azure/route-server/route-server-faq" target="_blank" rel="noopener">Azure Route Server FAQ</a>(2025-09-17)</li>
+<li>N-29 <a href="https://learn.microsoft.com/en-us/azure/virtual-network/ip-services/ipv6-overview" target="_blank" rel="noopener">IPv6 for Azure Virtual Network</a>(2024-10-16)</li>
+<li>N-30 <a href="https://learn.microsoft.com/en-us/microsoft-365/enterprise/azure-expressroute" target="_blank" rel="noopener">Azure ExpressRoute for Microsoft 365</a>(2024-03-15)</li>
+</ol>
+<h4>契約(C)</h4>
+<ol class="src">
+<li>C-1 <a href="https://learn.microsoft.com/en-us/azure/cost-management-billing/manage/view-all-accounts" target="_blank" rel="noopener">Billing accounts and scopes</a>(2026-06-25)</li>
+<li>C-2 <a href="https://azure.microsoft.com/ja-jp/pricing/offers/ms-azr-0003p" target="_blank" rel="noopener">従量課金制オファー</a></li>
+<li>C-3 <a href="https://learn.microsoft.com/en-us/azure/cost-management-billing/manage/pay-by-invoice" target="_blank" rel="noopener">Pay by invoice</a>(2026-08-26)</li>
+<li>C-4 <a href="https://learn.microsoft.com/en-us/azure/cost-management-billing/understand/mca-overview" target="_blank" rel="noopener">MCA overview</a>(2026-08-24)／<a href="https://learn.microsoft.com/en-us/azure/cost-management-billing/microsoft-customer-agreement/microsoft-customer-agreement-faq" target="_blank" rel="noopener">MCA FAQ</a>(2026-05-05)</li>
+<li>C-5 <a href="https://learn.microsoft.com/en-us/azure/cost-management-billing/manage/ea-direct-portal-get-started" target="_blank" rel="noopener">EA portal get started</a>(2026-04-21)／<a href="https://www.microsoft.com/licensing/guidance/Enterprise-Agreement" target="_blank" rel="noopener">Enterprise Agreement</a></li>
+<li>C-6 <a href="https://learn.microsoft.com/en-us/partner-center/customers/purchase-azure-plan" target="_blank" rel="noopener">Purchase Azure plan(CSP)</a>(2025-02-06)／<a href="https://learn.microsoft.com/ja-jp/azure/cloud-adoption-framework/ready/landing-zone/design-area/azure-billing-cloud-solution-provider" target="_blank" rel="noopener">CSP の課金(CAF)</a>(2025-12-18)</li>
+<li>C-7 <a href="https://azure.microsoft.com/ja-jp/pricing/purchase-options/azure-account" target="_blank" rel="noopener">Azure 無料アカウント</a></li>
+<li>C-8 <a href="https://learn.microsoft.com/en-us/microsoft-365/enterprise/subscriptions-licenses-accounts-and-tenants-for-microsoft-cloud-offerings" target="_blank" rel="noopener">Subscriptions, licenses, accounts, and tenants</a>(2024-07-22)</li>
+<li>C-9 <a href="https://learn.microsoft.com/en-us/azure/cost-management-billing/understand/understand-billing-tenant-relationship" target="_blank" rel="noopener">Billing and tenant relationship</a>(2026-02-25)</li>
+<li>C-10 <a href="https://learn.microsoft.com/en-us/azure/cost-management-billing/manage/understand-mca-roles" target="_blank" rel="noopener">MCA roles</a>(2026-06-25)／<a href="https://learn.microsoft.com/en-us/azure/cost-management-billing/manage/understand-ea-roles" target="_blank" rel="noopener">EA roles</a>(2026-09-18)</li>
+<li>C-11 <a href="https://learn.microsoft.com/en-us/azure/cost-management-billing/manage/manage-azure-subscription-policy" target="_blank" rel="noopener">Subscription policies</a>(2026-04-15)</li>
+<li>C-12 <a href="https://www.microsoft.com/en-us/licensing/news/online-services-pricing-consistency-update" target="_blank" rel="noopener">Online services pricing consistency update</a>(2025-08-12)</li>
+<li>C-13 <a href="https://learn.microsoft.com/en-us/partner-center/announcements/2026-july" target="_blank" rel="noopener">Partner Center announcements 2026年7月</a></li>
+<li>C-14 <a href="https://learn.microsoft.com/en-us/microsoft-365/commerce/manage-billing-accounts" target="_blank" rel="noopener">M365 billing accounts</a>(2026-02-26)</li>
+<li>C-15 <a href="https://learn.microsoft.com/en-us/azure/cost-management-billing/microsoft-customer-agreement/microsoft-customer-agreement-get-started" target="_blank" rel="noopener">MCA get started</a>(2025-01-07)</li>
+<li>C-16 <a href="https://learn.microsoft.com/en-us/azure/cost-management-billing/reservations/save-compute-costs-reservations" target="_blank" rel="noopener">Reservations</a>(2026-07-17)</li>
+<li>C-17 <a href="https://learn.microsoft.com/en-us/azure/cost-management-billing/savings-plan/savings-plan-overview" target="_blank" rel="noopener">Savings plan</a>(2026-09-14)</li>
+<li>C-18 <a href="https://azure.microsoft.com/ja-jp/pricing/offers/hybrid-benefit" target="_blank" rel="noopener">Azure ハイブリッド特典</a></li>
+<li>C-19 <a href="https://learn.microsoft.com/en-us/azure/cost-management-billing/benefits/macc/track-consumption-commitment" target="_blank" rel="noopener">MACC</a>(2026-03-03)</li>
+<li>C-20 <a href="https://azure.microsoft.com/ja-jp/pricing/offers/dev-test" target="_blank" rel="noopener">Dev/Test 価格</a></li>
+<li>C-21 <a href="https://www.microsoft.com/licensing/terms/product/PrivacyandSecurityTerms/all" target="_blank" rel="noopener">Product Terms(Privacy and Security)</a></li>
+<li>C-22 <a href="https://www.microsoft.com/licensing/docs/view/Microsoft-Products-and-Services-Data-Protection-Addendum-DPA" target="_blank" rel="noopener">DPA</a></li>
+<li>C-23 <a href="https://licensecounter.jp/office365/csp/pdf/terms.pdf" target="_blank" rel="noopener">MCA 日本語版(CSP・販売店掲載の写し)</a></li>
+<li>C-24 <a href="https://www.microsoft.com/licensing/docs/view/Service-Level-Agreements-SLA-for-Online-Services" target="_blank" rel="noopener">SLA for Online Services</a></li>
+<li>C-25 <a href="https://azure.microsoft.com/ja-jp/support/plans" target="_blank" rel="noopener">Azure サポートプラン</a></li>
+<li>C-26 <a href="https://azure.microsoft.com/en-us/pricing/offers/enterprise-agreement-support" target="_blank" rel="noopener">EA Support Plan Offer</a>／<a href="https://www.microsoft.com/en-us/premier-support-end-of-sale" target="_blank" rel="noopener">Premier Support end of sale</a></li>
+<li>C-27 <a href="https://www.microsoft.com/ja-jp/unifiedsupport/overview" target="_blank" rel="noopener">Unified サポート</a></li>
+<li>C-28 CSP 取扱例：<a href="https://licensecounter.jp/azure/partner/" target="_blank" rel="noopener">SB C&amp;S</a>／<a href="https://jp.tdsynnex.com/solution/csp/csp-azure/" target="_blank" rel="noopener">TD SYNNEX</a>／<a href="https://www.pc-daiwabo.co.jp/news/news180604.html" target="_blank" rel="noopener">ダイワボウ情報システム</a>／<a href="https://store.otsuka-shokai.co.jp/products/azure-csp/" target="_blank" rel="noopener">大塚商会</a>／<a href="https://www.nttdata.com/jp/ja/lineup/cloud-resale-service/" target="_blank" rel="noopener">NTTデータ</a></li>
+</ol>
+<h4>その他(O)</h4>
+<ol class="src">
+<li>O-1 <a href="https://learn.microsoft.com/en-us/azure/cloud-adoption-framework/overview" target="_blank" rel="noopener">Cloud Adoption Framework</a>(2026-08-26)</li>
+<li>O-2 <a href="https://learn.microsoft.com/en-us/azure/cloud-adoption-framework/ready/landing-zone/" target="_blank" rel="noopener">Azure landing zone</a>(2025-07-24)</li>
+<li>O-3 <a href="https://learn.microsoft.com/en-us/azure/cloud-adoption-framework/ready/landing-zone/implementation-options" target="_blank" rel="noopener">Landing zone implementation options</a>(2025-12-12)</li>
+<li>O-4 <a href="https://learn.microsoft.com/en-us/azure/cloud-adoption-framework/ready/landing-zone/design-area/resource-org-management-groups" target="_blank" rel="noopener">Management groups(CAF)</a>(2025-12-19)</li>
+<li>O-5 <a href="https://learn.microsoft.com/en-us/azure/governance/management-groups/overview" target="_blank" rel="noopener">Management groups</a>(2024-07-18)</li>
+<li>O-6 <a href="https://learn.microsoft.com/en-us/azure/cloud-adoption-framework/ready/landing-zone/design-area/multi-tenant/considerations-recommendations" target="_blank" rel="noopener">Multi-tenant considerations</a>(2025-12-18)</li>
+<li>O-7 <a href="https://learn.microsoft.com/en-us/entra/identity/authentication/concept-mandatory-multifactor-authentication" target="_blank" rel="noopener">Mandatory MFA for Azure</a>(2026-04-03)</li>
+<li>O-8 <a href="https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/security-emergency-access" target="_blank" rel="noopener">Emergency access accounts</a>(2026-06-04)</li>
+<li>O-9 <a href="https://learn.microsoft.com/en-us/entra/id-governance/licensing-fundamentals" target="_blank" rel="noopener">ID Governance licensing</a>(2026-07-29)</li>
+<li>O-10 <a href="https://learn.microsoft.com/en-us/entra/identity/conditional-access/overview" target="_blank" rel="noopener">Conditional Access</a>(2026-04-27)</li>
+<li>O-11 <a href="https://learn.microsoft.com/en-us/entra/identity/hybrid/cloud-sync/what-is-cloud-sync" target="_blank" rel="noopener">Entra Cloud Sync</a>(2025-02-17)</li>
+<li>O-12 <a href="https://learn.microsoft.com/en-us/azure/governance/policy/overview" target="_blank" rel="noopener">Azure Policy</a>(2025-03-04)</li>
+<li>O-13 <a href="https://learn.microsoft.com/en-us/azure/azure-resource-manager/management/tag-resources" target="_blank" rel="noopener">Tags</a>(2025-09-15)</li>
+<li>O-14 <a href="https://learn.microsoft.com/en-us/azure/cloud-adoption-framework/ready/azure-best-practices/resource-naming" target="_blank" rel="noopener">Resource naming</a>(2025-09-12)</li>
+<li>O-15 <a href="https://learn.microsoft.com/en-us/azure/azure-resource-manager/management/lock-resources" target="_blank" rel="noopener">Resource locks</a>(2025-02-06)</li>
+<li>O-16 <a href="https://learn.microsoft.com/en-us/azure/cost-management-billing/costs/tutorial-acm-create-budgets" target="_blank" rel="noopener">Budgets</a>(2025-06-26)</li>
+<li>O-17 <a href="https://learn.microsoft.com/en-us/azure/defender-for-cloud/defender-for-cloud-introduction" target="_blank" rel="noopener">Defender for Cloud</a>(2026-08-10)</li>
+<li>O-18 <a href="https://learn.microsoft.com/en-us/azure/azure-monitor/logs/data-retention-configure" target="_blank" rel="noopener">Log Analytics retention</a>(2026-09-02)</li>
+<li>O-19 <a href="https://learn.microsoft.com/en-us/azure/azure-arc/servers/overview" target="_blank" rel="noopener">Azure Arc-enabled servers</a>(2026-02-26)／<a href="https://learn.microsoft.com/en-us/azure/azure-arc/servers/windows-server-management-overview" target="_blank" rel="noopener">Windows Server Management enabled by Azure Arc</a>(2026-04-01)</li>
+<li>O-20 <a href="https://learn.microsoft.com/en-us/azure/update-manager/update-manager-faq" target="_blank" rel="noopener">Update Manager FAQ</a>(2025-04-16)</li>
+<li>O-21 <a href="https://learn.microsoft.com/en-us/azure/backup/backup-overview" target="_blank" rel="noopener">Azure Backup</a>(2026-09-16)</li>
+<li>O-22 <a href="https://learn.microsoft.com/en-us/azure/site-recovery/site-recovery-overview" target="_blank" rel="noopener">Azure Site Recovery</a>(2026-09-23)</li>
+<li>O-23 <a href="https://learn.microsoft.com/en-us/azure/migrate/migrate-services-overview" target="_blank" rel="noopener">Azure Migrate</a>(2026-05-18)／<a href="https://learn.microsoft.com/en-us/azure/migrate/migrate-appliance" target="_blank" rel="noopener">Appliance</a>(2025-02-06)／<a href="https://learn.microsoft.com/en-us/azure/migrate/concepts-dependency-visualization" target="_blank" rel="noopener">Dependency analysis</a>(2025-06-06)</li>
+<li>O-24 <a href="https://learn.microsoft.com/en-us/azure/azure-vmware/architecture-private-clouds" target="_blank" rel="noopener">Azure VMware Solution</a>(2025-08-14)</li>
+<li>O-25 <a href="https://learn.microsoft.com/en-us/azure/reliability/regions-list" target="_blank" rel="noopener">Azure regions list</a></li>
+<li>O-26 <a href="https://learn.microsoft.com/en-us/compliance/regulatory/offering-ismap" target="_blank" rel="noopener">ISMAP</a>／<a href="https://learn.microsoft.com/en-us/compliance/regulatory/offering-fisc-japan" target="_blank" rel="noopener">FISC</a></li>
+<li>O-27 <a href="https://learn.microsoft.com/en-us/purview/get-started-with-service-trust-portal" target="_blank" rel="noopener">Service Trust Portal</a>(2026-04-06)</li>
+<li>O-28 <a href="https://azure.microsoft.com/en-us/explore/global-infrastructure/data-residency/" target="_blank" rel="noopener">Data residency</a></li>
+<li>O-29 <a href="https://learn.microsoft.com/en-us/credentials/support/retired-certification-exams" target="_blank" rel="noopener">Retired certification exams</a></li>
+<li>O-30 <a href="https://azure.microsoft.com/en-us/solutions/frontier-accelerate" target="_blank" rel="noopener">Frontier Accelerate for Azure</a>／<a href="https://azure.microsoft.com/en-us/blog/introducing-azure-accelerate-fueling-transformation-with-experts-and-investments-across-your-cloud-and-ai-journey/" target="_blank" rel="noopener">Azure Accelerate 発表</a></li>
+</ol>
+
+</div>
+</body>
+</html>
